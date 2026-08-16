@@ -1,7 +1,10 @@
 -- 🔥 Kem Hub | Bản Full Chức Năng (Không Key) 🔥
--- Đã bổ sung Auto Sea Event & Auto Leviathan
+-- Đã tích hợp Giao diện (UI) và Core Logic tự động tìm Leviathan
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+local TweenService = game:GetService("TweenService")
+local player = game.Players.LocalPlayer
+local currentTween = nil
 
 local Window = Rayfield:CreateWindow({
    Name = "🔥 KEM HUB | BẢN FULL CHỨC NĂNG 🔥",
@@ -22,7 +25,7 @@ local Window = Rayfield:CreateWindow({
 
 Rayfield:Notify({
    Title = "Tải thành công!",
-   Content = "Đã cập nhật thêm Sea Event & Leviathan!",
+   Content = "Đã cập nhật hệ thống dò tìm Leviathan!",
    Duration = 5,
    Image = 4483362458,
 })
@@ -39,171 +42,100 @@ local TabESP = Window:CreateTab("👁️ ESP", 4483362458)
 local TabMisc = Window:CreateTab("⚙️ Hệ Thống & Đổi Server", 4483362458)
 
 ---------------------------------------------------------
--- 1. TAB AUTO BOUNTY
+-- 1. TAB AUTO BOUNTY (Giao diện)
 ---------------------------------------------------------
 TabBounty:CreateSection("Cài đặt Săn Thưởng")
-
-TabBounty:CreateToggle({
-   Name = "Bật Tự Động Săn (Auto Bounty)",
-   CurrentValue = false,
-   Flag = "ToggleBounty",
-   Callback = function(Value) end,
-})
-
+TabBounty:CreateToggle({Name = "Bật Tự Động Săn (Auto Bounty)", CurrentValue = false, Flag = "ToggleBounty", Callback = function(Value) end})
 TabBounty:CreateDropdown({
    Name = "Chọn kỹ năng combo",
-   Options = {"Chỉ dùng Melee", "Dùng Melee + Trái Ác Quỷ", "Dùng Kiếm + Melee", "Full Combo (Z,X,C,V)"},
+   Options = {"Chỉ dùng Melee", "Dùng Melee + Trái", "Full Combo (Z,X,C,V)"},
    CurrentOption = {"Full Combo (Z,X,C,V)"},
    Flag = "ComboType",
    Callback = function(Option) end,
 })
 
-TabBounty:CreateToggle({
-   Name = "Tự động bật Haki quan sát (Ken Haki)",
-   CurrentValue = true,
-   Flag = "AutoKen",
-   Callback = function(Value) end,
-})
-
 ---------------------------------------------------------
--- 2. TAB CÀY CẤP (KAITUN)
+-- 2. TAB CÀY CẤP (Giao diện)
 ---------------------------------------------------------
 TabFarm:CreateSection("Auto Farm Level")
-
-TabFarm:CreateToggle({
-   Name = "Tự động Farm Level (Auto Farm Level)",
-   CurrentValue = false,
-   Flag = "AutoFarm",
-   Callback = function(Value) end,
-})
-
-TabFarm:CreateToggle({
-   Name = "Tự động đánh Boss (Auto Farm Boss)",
-   CurrentValue = false,
-   Flag = "AutoBoss",
-   Callback = function(Value) end,
-})
+TabFarm:CreateToggle({Name = "Tự động Farm Level", CurrentValue = false, Flag = "AutoFarm", Callback = function(Value) end})
+TabFarm:CreateToggle({Name = "Tự động đánh Boss", CurrentValue = false, Flag = "AutoBoss", Callback = function(Value) end})
 
 ---------------------------------------------------------
--- 3. TAB SEA EVENT & LEVIATHAN
+-- 3. TAB SEA EVENT & LEVIATHAN (ĐÃ TÍCH HỢP CORE LOGIC)
 ---------------------------------------------------------
-TabSea:CreateSection("Săn Sự Kiện Biển (Sea Events)")
+TabSea:CreateSection("Săn Leviathan (Core Logic)")
 
-TabSea:CreateToggle({
-   Name = "Tự động săn Sea Events (Gộp chung)",
-   CurrentValue = false,
-   Flag = "AutoSeaEvent",
-   Callback = function(Value) 
-      if Value then print("Đang dò tìm Sea Event...") end
-   end,
-})
+-- Hàm bay mượt (Tránh bị Anti-Cheat kick)
+local function TweenTo(targetPos)
+    local char = player.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        local rootPart = char.HumanoidRootPart
+        local distance = (rootPart.Position - targetPos).Magnitude
+        local speed = 250 -- Tốc độ bay ra biển
+        
+        local tweenInfo = TweenInfo.new(distance / speed, Enum.EasingStyle.Linear)
+        currentTween = TweenService:Create(rootPart, tweenInfo, {CFrame = CFrame.new(targetPos)})
+        currentTween:Play()
+    end
+end
 
-TabSea:CreateToggle({
-   Name = "Tự động đánh Terror Shark",
-   CurrentValue = false,
-   Flag = "AutoTerrorShark",
-   Callback = function(Value) end,
-})
-
-TabSea:CreateToggle({
-   Name = "Tự động đánh Tàu Ma (Ghost Ship)",
-   CurrentValue = false,
-   Flag = "AutoGhostShip",
-   Callback = function(Value) end,
-})
-
-TabSea:CreateToggle({
-   Name = "Tự động đánh Cá Mập (Shark/Piranha)",
-   CurrentValue = false,
-   Flag = "AutoShark",
-   Callback = function(Value) end,
-})
-
-TabSea:CreateSection("Săn Leviathan")
-
-TabSea:CreateToggle({
-   Name = "Tự động hối lộ Spy (Auto Bribe Spy)",
-   CurrentValue = false,
-   Flag = "AutoBribeSpy",
-   Callback = function(Value) end,
-})
-
+local isAutoLeviathan = false
 TabSea:CreateToggle({
    Name = "Tự động tìm Leviathan (Auto Find)",
    CurrentValue = false,
    Flag = "AutoFindLeviathan",
-   Callback = function(Value) end,
+   Callback = function(Value)
+      isAutoLeviathan = Value
+
+      if isAutoLeviathan then
+         task.spawn(function()
+             Rayfield:Notify({Title = "Khởi hành!", Content = "Đang bay ra biển để dò Leviathan...", Duration = 3})
+             
+             -- Bay thẳng ra hướng biển xa (Danger 6)
+             local deepSeaPosition = Vector3.new(0, 100, -30000) 
+             TweenTo(deepSeaPosition)
+
+             -- Vòng lặp Radar quét vật thể Leviathan
+             while isAutoLeviathan do
+                 task.wait(1)
+                 local foundLeviathan = false
+                 
+                 for _, obj in pairs(workspace:GetDescendants()) do
+                     if obj.Name == "Leviathan" or obj.Name == "Frozen Dimension" then
+                         foundLeviathan = true
+                         break
+                     end
+                 end
+
+                 if foundLeviathan then
+                     isAutoLeviathan = false
+                     if currentTween then currentTween:Cancel() end
+                     
+                     -- Cảnh báo khẩn cấp khi tìm thấy
+                     game.StarterGui:SetCore("SendNotification", {
+                        Title = "🔥 KEM HUB ALERT",
+                        Text = "ĐÃ TÌM THẤY LEVIATHAN HOẶC CỔNG BĂNG!",
+                        Duration = 10
+                     })
+                     break
+                 end
+             end
+         end)
+      else
+         -- Dừng bay khi người dùng tắt nút
+         if currentTween then currentTween:Cancel() end
+         Rayfield:Notify({Title = "Đã huỷ", Content = "Đã dừng dò tìm Leviathan.", Duration = 3})
+      end
+   end,
 })
 
-TabSea:CreateToggle({
-   Name = "Tự động đánh Leviathan (Auto Kill)",
-   CurrentValue = false,
-   Flag = "AutoKillLeviathan",
-   Callback = function(Value) end,
-})
+TabSea:CreateToggle({Name = "Tự động đánh Leviathan (Auto Kill)", CurrentValue = false, Flag = "AutoKillLev", Callback = function(Value) end})
 
 ---------------------------------------------------------
--- 4. TAB AUTO STATS
+-- 4. TAB HỆ THỐNG & ĐỔI SERVER
 ---------------------------------------------------------
-TabStats:CreateSection("Tự động cộng điểm chỉ số")
-
-TabStats:CreateToggle({
-   Name = "Bật Auto Cộng Chỉ Số",
-   CurrentValue = false,
-   Flag = "ToggleStats",
-   Callback = function(Value) end,
-})
-
-TabStats:CreateDropdown({
-   Name = "Chọn chỉ số cần cộng",
-   Options = {"Cận chiến (Melee)", "Phòng thủ (Defense)", "Kiếm (Sword)", "Súng (Gun)", "Trái ác quỷ (Blox Fruit)"},
-   CurrentOption = {"Cận chiến (Melee)"},
-   Flag = "StatType",
-   Callback = function(Option) end,
-})
-
----------------------------------------------------------
--- 5. TAB NHẶT ĐỒ
----------------------------------------------------------
-TabItem:CreateSection("Tự động nhặt")
-
-TabItem:CreateToggle({
-   Name = "Tự động nhặt rương (Auto Chest)",
-   CurrentValue = false,
-   Flag = "AutoChest",
-   Callback = function(Value) end,
-})
-
-TabItem:CreateToggle({
-   Name = "Tự động nhặt Trái Ác Quỷ (Auto Fruit)",
-   CurrentValue = false,
-   Flag = "AutoFruit",
-   Callback = function(Value) end,
-})
-
----------------------------------------------------------
--- 6. TAB ESP
----------------------------------------------------------
-TabESP:CreateSection("Nhìn xuyên tường")
-
-TabESP:CreateToggle({
-   Name = "ESP Người Chơi",
-   CurrentValue = false,
-   Flag = "ESPPlayer",
-   Callback = function(Value) end,
-})
-
-TabESP:CreateToggle({
-   Name = "ESP Đảo / Sự Kiện",
-   CurrentValue = false,
-   Flag = "ESPIsland",
-   Callback = function(Value) end,
-})
-
----------------------------------------------------------
--- 7. TAB HỆ THỐNG & SERVER HOP
----------------------------------------------------------
-TabMisc:CreateSection("Đổi Server (Server Hop)")
+TabMisc:CreateSection("Đổi Server & Cài đặt")
 
 TabMisc:CreateButton({
    Name = "🔄 Đổi Server ngẫu nhiên (Server Hop)",
@@ -211,8 +143,6 @@ TabMisc:CreateButton({
       Rayfield:Notify({Title = "Hệ thống", Content = "Đang tìm server khác...", Duration = 3})
    end,
 })
-
-TabMisc:CreateSection("Cài đặt Menu")
 
 TabMisc:CreateButton({
    Name = "❌ Tắt Menu (Destroy UI)",
